@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # The required version is the oldest Caddy we support, not the newest.
+      - dependency-name: github.com/caddyserver/caddy/v2
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -1,15 +1,16 @@
-package template
+// Package joker registers the Joker.com DNS provider as a Caddy module.
+package joker
 
 import (
-	"fmt"
+	"errors"
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
-	libdnstemplate "github.com/libdns/template"
+	libdnsjoker "github.com/kad/libdns-joker"
 )
 
-// Provider lets Caddy read and manipulate DNS records hosted by this DNS provider.
-type Provider struct{ *libdnstemplate.Provider }
+// Provider wraps the libdns provider as a Caddy module.
+type Provider struct{ *libdnsjoker.Provider }
 
 func init() {
 	caddy.RegisterModule(Provider{})
@@ -18,53 +19,68 @@ func init() {
 // CaddyModule returns the Caddy module information.
 func (Provider) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{
-		ID:  "dns.providers.template",
-		New: func() caddy.Module { return &Provider{new(libdnstemplate.Provider)} },
+		ID:  "dns.providers.joker",
+		New: func() caddy.Module { return &Provider{new(libdnsjoker.Provider)} },
 	}
 }
 
-// TODO: This is just an example. Useful to allow env variable placeholders; update accordingly.
-// Provision sets up the module. Implements caddy.Provisioner.
-func (p *Provider) Provision(ctx caddy.Context) error {
-	p.Provider.APIToken = caddy.NewReplacer().ReplaceAll(p.Provider.APIToken, "")
-	return fmt.Errorf("TODO: not implemented")
+// Provision resolves placeholders in the credentials.
+func (p *Provider) Provision(caddy.Context) error {
+	repl := caddy.NewReplacer()
+	p.Username = repl.ReplaceAll(p.Username, "")
+	p.Password = repl.ReplaceAll(p.Password, "")
+	if p.Username == "" || p.Password == "" {
+		return errors.New("joker: username and password are required")
+	}
+	return nil
 }
 
-// TODO: This is just an example. Update accordingly.
-// UnmarshalCaddyfile sets up the DNS provider from Caddyfile tokens. Syntax:
+// UnmarshalCaddyfile sets up the provider from Caddyfile tokens. Syntax:
 //
-// providername [<api_token>] {
-//     api_token <api_token>
-// }
+//	joker <username> <password>
 //
-// **THIS IS JUST AN EXAMPLE AND NEEDS TO BE CUSTOMIZED.**
+//	joker {
+//	    username <username>
+//	    password <password>
+//	}
+//
+// The values are the "Dynamic DNS Authentication" credentials of the domain.
 func (p *Provider) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
-	for d.Next() {
-		if d.NextArg() {
-			p.Provider.APIToken = d.Val()
+	d.Next() // consume directive name
+
+	if d.NextArg() {
+		p.Username = d.Val()
+		if !d.NextArg() {
+			return d.ArgErr()
 		}
+		p.Password = d.Val()
 		if d.NextArg() {
 			return d.ArgErr()
 		}
-		for nesting := d.Nesting(); d.NextBlock(nesting); {
-			switch d.Val() {
-			case "api_token":
-				if p.Provider.APIToken != "" {
-					return d.Err("API token already set")
-				}
-				if d.NextArg() {
-					p.Provider.APIToken = d.Val()
-				}
-				if d.NextArg() {
-					return d.ArgErr()
-				}
-			default:
-				return d.Errf("unrecognized subdirective '%s'", d.Val())
-			}
+	}
+	for nesting := d.Nesting(); d.NextBlock(nesting); {
+		var field *string
+		switch d.Val() {
+		case "username":
+			field = &p.Username
+		case "password":
+			field = &p.Password
+		default:
+			return d.Errf("unrecognized subdirective: %s", d.Val())
+		}
+		if *field != "" {
+			return d.Errf("%s already set", d.Val())
+		}
+		if !d.NextArg() {
+			return d.ArgErr()
+		}
+		*field = d.Val()
+		if d.NextArg() {
+			return d.ArgErr()
 		}
 	}
-	if p.Provider.APIToken == "" {
-		return d.Err("missing API token")
+	if p.Username == "" || p.Password == "" {
+		return d.Err("missing username or password")
 	}
 	return nil
 }

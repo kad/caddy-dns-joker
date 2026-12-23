@@ -1,0 +1,5 @@
+examples/.env
+.git
+dist
+caddy
+examples/secrets

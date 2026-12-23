@@ -1,0 +1,43 @@
+{
+  "apps": {
+    "tls": {
+      "automation": {
+        "policies": [
+          {
+            "subjects": ["example.com", "*.example.com"],
+            "issuers": [
+              {
+                "module": "acme",
+                "ca": "https://acme-staging-v02.api.letsencrypt.org/directory",
+                "challenges": {
+                  "dns": {
+                    "provider": {
+                      "name": "joker",
+                      "username": "{env.JOKER_USERNAME}",
+                      "password": "{env.JOKER_PASSWORD}"
+                    },
+                    "resolvers": ["1.1.1.1", "8.8.8.8"],
+                    "propagation_timeout": "10m"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "http": {
+      "servers": {
+        "srv0": {
+          "listen": [":443"],
+          "routes": [
+            {
+              "match": [{ "host": ["example.com", "*.example.com"] }],
+              "handle": [{ "handler": "static_response", "body": "Hello" }]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
